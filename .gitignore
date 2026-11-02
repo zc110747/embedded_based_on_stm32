@@ -21,8 +21,10 @@
 
 **/gpio/target
 
-stm32f429.uvguix.*
+*.uvguix.*
 code/*/build/*
+
+Objects
 
 build
 

@@ -1,0 +1,37 @@
+{
+  // IntelliSense 配置：编译器路径走环境变量；包含目录用工程相对路径（可移植）。
+  // HAL、CMSIS、FreeRTOS、minimp3 取自仓库根的共享副本；FatFs 用工程内
+  // third_party/ff15（只为把 ffconf.h 的 LFN 打开）。本工程无 Drivers/。
+  "configurations": [
+    {
+      "name": "STM32F429 Debug",
+      "compilerPath": "arm-none-eabi-gcc",
+      "cStandard": "c11",
+      "cppStandard": "c++17",
+      "intelliSenseMode": "gcc-arm",
+      "defines": [
+        "STM32F429xx",
+        "USE_HAL_DRIVER",
+        "HSE_VALUE=25000000"
+      ],
+      "includePath": [
+        "${workspaceFolder}/app",
+        "${workspaceFolder}/app/**",
+        "${workspaceFolder}/bsp",
+        "${workspaceFolder}/bsp/**",
+        "${workspaceFolder}/sys_startup",
+        "${workspaceFolder}/../00-Extend_Library/dsp_lib/Include",
+        "${workspaceFolder}/../00-STM32F4xx_HAL_Driver/Inc",
+        "${workspaceFolder}/../00-Extend_Library/FreeRTOS/Source/include",
+        "${workspaceFolder}/../00-Extend_Library/FreeRTOS/Source/portable/GCC/ARM_CM4F",
+        "${workspaceFolder}/third_party/ff15",
+        "${workspaceFolder}/../00-Extend_Library/minimp3"
+      ],
+      "browse": {
+        "path": ["${workspaceFolder}"],
+        "limitSymbolsToIncludedHeaders": false
+      }
+    }
+  ],
+  "version": 4
+}

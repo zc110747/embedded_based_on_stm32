@@ -40,27 +40,27 @@
 //#define HAL_CRYP_MODULE_ENABLED
 //#define HAL_ADC_MODULE_ENABLED
 //#define HAL_CAN_MODULE_ENABLED
-#define HAL_CRC_MODULE_ENABLED
+//#define HAL_CRC_MODULE_ENABLED
 //#define HAL_CAN_LEGACY_MODULE_ENABLED 
 //#define HAL_DCMI_MODULE_ENABLED 
 //#define HAL_DMA2D_MODULE_ENABLED
-//#define HAL_ETH_MODULE_ENABLED
+//#define HAL_ETH_MODULE_ENABLED  /* no Ethernet in this project */
 //#define HAL_ETH_LEGACY_MODULE_ENABLED 
 //#define HAL_NAND_MODULE_ENABLED 
 //#define HAL_NOR_MODULE_ENABLED 
 //#define HAL_PCCARD_MODULE_ENABLED 
-//#define HAL_SRAM_MODULE_ENABLED
-//#define HAL_SDRAM_MODULE_ENABLED
+#define HAL_SRAM_MODULE_ENABLED
+#define HAL_SDRAM_MODULE_ENABLED
 //#define HAL_DAC_MODULE_ENABLED
 //#define HAL_HASH_MODULE_ENABLED
-//#define HAL_I2C_MODULE_ENABLED
+//#define HAL_I2C_MODULE_ENABLED        /* WM8978 is driven over a bit-banged I2C */
 //#define HAL_I2S_MODULE_ENABLED
 //#define HAL_IWDG_MODULE_ENABLED
-#define HAL_LTDC_MODULE_ENABLED 
-#define HAL_RNG_MODULE_ENABLED
+//#define HAL_LTDC_MODULE_ENABLED 
+//#define HAL_RNG_MODULE_ENABLED
 //#define HAL_RTC_MODULE_ENABLED 
-//#define HAL_SAI_MODULE_ENABLED
-//#define HAL_SD_MODULE_ENABLED
+#define HAL_SAI_MODULE_ENABLED
+#define HAL_SD_MODULE_ENABLED
 //#define HAL_MMC_MODULE_ENABLED
 //#define HAL_SPI_MODULE_ENABLED
 #define HAL_TIM_MODULE_ENABLED
@@ -148,7 +148,7 @@
   * @brief This is the HAL system configuration section
   */
 #define  VDD_VALUE		      3300U /*!< Value of VDD in mv */
-#define  TICK_INT_PRIORITY            15U   /*!< tick interrupt priority */
+#define  TICK_INT_PRIORITY            0U   /*!< tick interrupt priority */
 #define  USE_RTOS                     0U
 #define  PREFETCH_ENABLE              1U
 #define  INSTRUCTION_CACHE_ENABLE     1U
@@ -213,11 +213,20 @@
 #define MAC_ADDR4   0U
 #define MAC_ADDR5   0U
 
-/* Definition of the Ethernet driver buffers size and count */
+/* Definition of the Ethernet driver buffers size and count.
+ * This project uses the MODERN HAL ETH driver (HAL_ETH_Init / Start_IT /
+ * ReadData), which reads ETH_RX_DESC_CNT / ETH_TX_DESC_CNT only.
+ * ETH_RXBUFNB / ETH_TXBUFNB belong to the old (Legacy/) driver and are dead
+ * config here -- changing them has no effect.  Kept only so this file still
+ * matches ST's conf template; the RX buffer count that actually matters is
+ * ETH_RX_BUFFER_CNT in app/lwip/ethernetif.c (zero-copy RX_POOL).
+ */
 #define ETH_RX_BUF_SIZE                1536 /* buffer size for receive               */
 #define ETH_TX_BUF_SIZE                ETH_MAX_PACKET_SIZE /* buffer size for transmit              */
-#define ETH_RXBUFNB                    4U       /* 4 Rx buffers of size ETH_RX_BUF_SIZE  */
-#define ETH_TXBUFNB                    4U       /* 4 Tx buffers of size ETH_TX_BUF_SIZE  */
+#define ETH_RXBUFNB                    4U       /* UNUSED (legacy driver only)           */
+#define ETH_TXBUFNB                    4U       /* UNUSED (legacy driver only)           */
+#define ETH_RX_DESC_CNT                4U       /* Rx DMA descriptors count              */
+#define ETH_TX_DESC_CNT                4U       /* Tx DMA descriptors count              */
 
 /* Section 2: PHY configuration section */
 
