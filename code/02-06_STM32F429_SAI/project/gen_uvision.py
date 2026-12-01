@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
+r"""
 Generate Keil MDK-ARM project files for the stm32f429_music project.
 
 Source of truth : CMakeLists.txt (app/bsp/HAL/FreeRTOS/FatFs/minimp3 file
@@ -20,22 +20,20 @@ Scatter file    : MDK-ARM/stm32f429_music.sct mirrors
 
 Notes honored:
   * app/syscalls.c is gcc/newlib specific -> NOT added (MicroLIB is enabled
-    instead; MDK-ARM/mdk_target.c provides the semihosting suppression and
+    instead; project/mdk_target.c provides the semihosting suppression and
     the fputc retarget).
   * No gcc/ld flags such as -Wl,--no-warn-rwx-segments (Keil/armlink does
     not use them).
   * Only the HAL modules enabled in app/stm32f4xx_hal_conf.h are added
-    (same list as CMakeLists.txt).  Third-party libraries are the shared copies
-    at the repository root, exactly like the GCC build:
+    (same list as CMakeLists.txt).  Every third-party library is the shared
+    copy at the repository root, exactly like the GCC build:
         ..\..\00-STM32F4xx_HAL_Driver            HAL Inc/ + Src/
         ..\..\00-Extend_Library\dsp_lib\Include  CMSIS core headers
         ..\..\00-Extend_Library\FreeRTOS\Source  kernel + ARM_CM4F port
         ..\..\00-Extend_Library\minimp3          MP3 decoder
-    FatFs is the exception: ..\third_party\ff15 is a verbatim copy of
-    ..\..\00-Extend_Library\ff15 with an ffconf.h that enables LFN (FatFs
-    resolves "ffconf.h" from the directory of ff.c, so a local configuration
-    needs a local tree).  This project has no local Drivers/ directory.
-    All paths stay relative -> checkout anywhere.
+        ..\..\00-Extend_Library\ff15             FatFs R0.15 (and its ffconf.h)
+    No project-local third_party/ copy is referenced.  All paths stay relative
+    -> checkout anywhere.
   * minimp3 is compiled with -O2 -w, mirroring the per-file GCC override in
     CMakeLists.txt (float-heavy MDCT: stays fast without -O2).
   * All build output (Objects/, Listings/) lives under MDK-ARM/ -> no
@@ -51,7 +49,11 @@ PROJ_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 MDK_DIR = os.path.join(PROJ_ROOT, "MDK-ARM")
 TARGET = "stm32f429_music"
 DEVICE = "STM32F429IGTx"
-PACKID = "Keil.STM32F4xx_DFP.2.16.0"
+# Must match the DFP actually installed on this machine; Keil refuses to open
+# the target (and UV4 -b fails) when the pack named here is missing.
+# Installed: C:\Users\<user>\AppData\Local\Arm\Packs\Keil\STM32F4xx_DFP\2.14.0
+PACKID = "Keil.STM32F4xx_DFP.2.14.0"
+SVD_NAME = "STM32F429x.svd"   # DFP 2.14.0 spells the SVD with an 'x'
 
 # ----------------------------------------------------------------------------
 # File groups (FilePath is relative to the MDK-ARM/ directory, i.e. "..\\" -> project root)
@@ -78,7 +80,7 @@ GROUPS = [
         ("wav_decoder.c", C, "..\\app\\wav_decoder.c"),
         ("stm32f4xx_it.c", C, "..\\app\\stm32f4xx_it.c"),
         ("stm32f4xx_hal_timebase_tim.c", C, "..\\app\\stm32f4xx_hal_timebase_tim.c"),
-        ("mdk_target.c", C, "mdk_target.c"),
+        ("mdk_target.c", C, "..\\project\\mdk_target.c"),
     ]),
     ("BSP", [
         ("bsp_delay.c", C, "..\\bsp\\bsp_delay.c"),
@@ -138,14 +140,14 @@ GROUPS = [
     ("Shared/minimp3", [
         ("minimp3.c", C, "..\\..\\00-Extend_Library\\minimp3\\minimp3.c"),
     ]),
-    # FatFs R0.15: project-local copy of the shared tree (ffconf.h enables LFN).
-    # diskio.c and disk_interface.c are deliberately NOT added: the SD transport
-    # glue is app/fs_diskio.c (which also supplies get_fattime(), required
-    # because ffconf.h keeps FF_FS_NORTC 0).
+    # FatFs R0.15: the shared tree at ..\..\00-Extend_Library\ff15, exactly like
+    # the GCC build.  diskio.c and disk_interface.c are deliberately NOT added:
+    # the SD transport glue is app/fs_diskio.c (which also supplies
+    # get_fattime(), required because the shared ffconf.h keeps FF_FS_NORTC 0).
     ("Third-party/FatFs", [
-        ("ff.c", C, "..\\third_party\\ff15\\ff.c"),
-        ("ffunicode.c", C, "..\\third_party\\ff15\\ffunicode.c"),
-        ("ffsystem.c", C, "..\\third_party\\ff15\\ffsystem.c"),
+        ("ff.c", C, "..\\..\\00-Extend_Library\\ff15\\ff.c"),
+        ("ffunicode.c", C, "..\\..\\00-Extend_Library\\ff15\\ffunicode.c"),
+        ("ffsystem.c", C, "..\\..\\00-Extend_Library\\ff15\\ffsystem.c"),
     ]),
 ]
 
@@ -160,7 +162,7 @@ FILE_MISC = {
 # must be present in the Keil groups.  Exceptions are documented here.
 GLOB_EXCLUDE = {
     # GCC/newlib syscall glue (_write).  Keil uses MicroLIB and
-    # MDK-ARM/mdk_target.c instead (semihosting suppression + fputc
+    # project/mdk_target.c instead (semihosting suppression + fputc
     # retarget to uart_write()).
     "syscalls.c",
 }
@@ -224,9 +226,9 @@ INCLUDE_PATH = ";".join([
     "..\\..\\00-STM32F4xx_HAL_Driver\\Inc",
     "..\\..\\00-Extend_Library\\FreeRTOS\\Source\\include",
     "..\\..\\00-Extend_Library\\FreeRTOS\\Source\\portable\\GCC\\ARM_CM4F",
-    # FatFs is the project-local copy (third_party/ff15) so its ffconf.h can
-    # enable LFN; see the banner in that file.
-    "..\\third_party\\ff15",
+    # FatFs comes from the shared tree; its ffconf.h (LFN off, CP932) is the
+    # one the whole repository uses.
+    "..\\..\\00-Extend_Library\\ff15",
     "..\\..\\00-Extend_Library\\minimp3",
 ])
 
@@ -316,7 +318,7 @@ def gen_uvprojx():
           <SLE66CMisc></SLE66CMisc>
           <SLE66AMisc></SLE66AMisc>
           <SLE66LinkerMisc></SLE66LinkerMisc>
-          <SFDFile>$$Device:%s$CMSIS\\SVD\\STM32F429.svd</SFDFile>
+          <SFDFile>$$Device:%s$CMSIS\\SVD\\%s</SFDFile>
           <bCustSvd>0</bCustSvd>
           <UseEnv>0</UseEnv>
           <BinPath></BinPath>
@@ -690,8 +692,8 @@ def gen_uvprojx():
   </LayerInfo>
 
 </Project>
-""" % (TARGET, DEVICE, PACKID, DEVICE, TARGET, TARGET, DEVICE, DEFINE, INCLUDE_PATH,
-       TARGET, "\n".join(groups_xml), TARGET)
+""" % (TARGET, DEVICE, PACKID, DEVICE, SVD_NAME, TARGET, TARGET, DEVICE, DEFINE,
+       INCLUDE_PATH, TARGET, "\n".join(groups_xml), TARGET)
 
     out = os.path.join(MDK_DIR, TARGET + ".uvprojx")
     with open(out, "w", encoding="utf-8") as f:

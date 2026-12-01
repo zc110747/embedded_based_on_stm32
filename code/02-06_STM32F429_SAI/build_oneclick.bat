@@ -45,10 +45,9 @@ if not exist "..\00-Extend_Library\dsp_lib\Include\core_cm4.h" (
     set "ERR=1"
     goto END
 )
-if not exist "third_party\ff15\ff.c" (
-    echo [ERROR] third_party\ff15 not found.
-    echo         This project keeps a local FatFs copy: shared ff15 with LFN enabled.
-    echo         Re-copy it from ..\00-Extend_Library\ff15 and re-apply ffconf.h.
+if not exist "..\00-Extend_Library\ff15\ff.c" (
+    echo [ERROR] ..\00-Extend_Library\ff15 not found.
+    echo         This project uses the shared FatFs copy at the repository root.
     set "ERR=1"
     goto END
 )

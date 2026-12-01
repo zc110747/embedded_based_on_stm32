@@ -36,18 +36,20 @@ set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${MCU_FLAGS} -T${LINKER_SC
 #   ../00-Extend_Library/dsp_lib/Include  CMSIS core (core_cm4.h, cmsis_gcc.h)
 #   ../00-Extend_Library/FreeRTOS/Source  FreeRTOS kernel + portable ports
 #   ../00-Extend_Library/minimp3          MP3 decoder (single header + .c)
+#   ../00-Extend_Library/ff15             FatFs R0.15
 # Paths stay relative so the tree works on any machine / checkout location.
 #
-# FatFs is the one exception: third_party/ff15 is a verbatim copy of
-# ../00-Extend_Library/ff15 whose ffconf.h enables LFN and drops f_mkfs().
-# FatFs resolves "ffconf.h" from the directory of ff.c (quoted include), so a
-# project-local configuration is only possible by owning the tree - see the
-# banner in third_party/ff15/ffconf.h.
+# No local copy of any third-party tree is used: FatFs is the shared ff15 as
+# well.  FatFs resolves "ffconf.h" from the directory of ff.c (quoted include),
+# so a shared ff.c means the shared configuration: LFN off (FF_USE_LFN 0),
+# code page 932, FF_FS_NORTC 0 (get_fattime() is provided by app/fs_diskio.c).
+# That ffconf.h has no #ifndef guards, so a -D override from this file is not
+# possible - changing FatFs options means editing the shared copy.
 # ------------------------------------------------------------------
 set(HAL_ROOT ${CMAKE_SOURCE_DIR}/../00-STM32F4xx_HAL_Driver)
 set(EXT_LIB ${CMAKE_SOURCE_DIR}/../00-Extend_Library)
 set(CMSIS_CORE_INC ${EXT_LIB}/dsp_lib/Include)
-set(FF15_ROOT ${CMAKE_SOURCE_DIR}/third_party/ff15)
+set(FF15_ROOT ${EXT_LIB}/ff15)
 set(FREERTOS_ROOT ${EXT_LIB}/FreeRTOS/Source)
 set(MINIMP3_ROOT ${EXT_LIB}/minimp3)
 
@@ -138,10 +140,10 @@ set(FREERTOS_SOURCES
   ${FREERTOS_ROOT}/portable/MemMang/heap_5.c
 )
 
-# ChaN FatFs R0.15 from the project-local copy of the shared tree (see the
+# ChaN FatFs R0.15 from the shared tree at ../00-Extend_Library/ff15 (see the
 # FF15_ROOT note above).  Neither diskio.c nor disk_interface.c is compiled: the
 # SD transport glue lives in app/fs_diskio.c.  ff.c still needs get_fattime()
-# because ffconf.h keeps FF_FS_NORTC 0 - app/fs_diskio.c provides it.
+# because the shared ffconf.h keeps FF_FS_NORTC 0 - app/fs_diskio.c provides it.
 set(FATFS_SOURCES
   ${FF15_ROOT}/ff.c
   ${FF15_ROOT}/ffunicode.c

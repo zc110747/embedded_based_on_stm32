@@ -10,14 +10,13 @@
   由脚本从同一份文件列表生成。
 
 > 相比完整版**已移除**：LVGL 8.3 图形界面（含 GBK 字库/中文字形）、TinyUSB + 虚拟 U 盘
-> （USB MSC 数据传输模式）。对应源码与 `third_party/lvgl`、`third_party/tinyusb` 已删除，
-> 数值与结构以下文为准。
+> （USB MSC 数据传输模式）。工程目录里的 `third_party/`（LVGL、TinyUSB、FatFs、
+> FreeRTOS、minimp3 的本地拷贝）**已整体删除**，数值与结构以下文为准。
 >
-> **第三方库走仓库根的共享副本**（相对路径引用，仓库整体搬走仍可编译）：
-> `../00-STM32F4xx_HAL_Driver`、`../00-Extend_Library/{dsp_lib,FreeRTOS,minimp3}`。
-> **唯一例外是 FatFs**：`third_party/ff15` 是 `../00-Extend_Library/ff15` 的逐字副本，
-> 只改了 `ffconf.h` 三行（开 LFN / 代码页 437 / 关 f_mkfs）——因为 FatFs 用
-> `#include "ffconf.h"` 从 `ff.c` 所在目录取配置，工程想改配置就只能自带一份源码树。
+> **第三方库全部走仓库根的共享副本**（相对路径引用，仓库整体搬走仍可编译）：
+> `../00-STM32F4xx_HAL_Driver`、`../00-Extend_Library/{dsp_lib,FreeRTOS,minimp3,ff15}`。
+> 工程里**不存在** `third_party/` 目录。FatFs 的配置因此随共享
+> `ff15/ffconf.h` 走（**LFN 关闭**、代码页 932）——见第 6 节。
 
 ---
 
@@ -185,11 +184,12 @@ SD: 0:/MUSIC     .wav / .mp3
   所以平时每秒最多动一行，轮询 FMC 面板不会被刷屏拖慢。
 - 曲名按字符串比较而不是按索引：第一首索引是 0，正好等于零初始化缓存，用索引比较会
   漏掉第一次绘制，开机曲名行就是空的。
-- **只显示 ASCII**：非 ASCII 字节渲染成 `?`。FatFs 侧长文件名已打开
-  （`third_party/ff15/ffconf.h`：`FF_USE_LFN = 2` + `FF_CODE_PAGE = 437`），所以
-  `A New Hobby.wav` 能完整显示；但 CP437 装不下中文/日文，这类字符在 `f_readdir()`
-  返回前就已经变成 `?`——显示层不再额外丢信息。
-  想显示中文需要把 GBK 字库路径（`bsp/bsp_lcd_text.c` 一系）一起恢复，它已从本版本移除。
+- **只显示 ASCII**：非 ASCII 字节渲染成 `?`。FatFs 用的是共享 `ff15/ffconf.h`，其中
+  `FF_USE_LFN = 0` + `FF_CODE_PAGE = 932`，即**长文件名是关的**：`f_readdir()` 只回
+  8.3 短名（`A New Hobby.wav` → `ANEWHO~1.WAV`），显示层拿到的就是短名，不会再截断。
+  想要长名得改共享那份 `ffconf.h`（`FF_USE_LFN = 2`）；它没有 `#ifndef` 守卫，
+  工程侧 `-D` 覆盖不了，改配置只能动共享库。
+  想显示中文还需要把 GBK 字库路径（`bsp/bsp_lcd_text.c` 一系）一起恢复，它已从本版本移除。
 - `FILES n` 是目录里的**普通文件总数**，`TRACK i/n` 里的 n 是**可播数目**（`.wav` + `.mp3`），
   两者不等就说明有文件扩展名不支持（`.APE/.flac/.txt` 等）。
 - 音量固定为默认 3/5，KEY1 不参与控制（`bsp_wm8978_volume_step()` 仍保留给以后用）。
@@ -203,10 +203,10 @@ SD: 0:/MUSIC     .wav / .mp3
 ../00-Extend_Library/dsp_lib/Include   CMSIS core（core_cm4.h、cmsis_gcc.h、cmsis_armclang.h …）
 ../00-Extend_Library/FreeRTOS/Source   内核 + portable/GCC/ARM_CM4F + MemMang/heap_5
 ../00-Extend_Library/minimp3           MP3 解码器（单头文件 + minimp3.c）
-third_party/ff15                       FatFs R0.15（共享 ff15 的逐字副本，仅 ffconf.h 三行不同）
+../00-Extend_Library/ff15              FatFs R0.15（连同它的 ffconf.h：LFN 关 / CP932）
 ```
 
-`third_party/ff15` 里**不编译**的两个文件（也没拷过来）：`diskio.c`（SD 传输改由
+共享 `ff15` 里**不参与编译**的两个文件：`diskio.c`（SD 传输改由
 `app/fs_diskio.c` 实现）与 `disk_interface.c`（RAM/MMC 盘符示例，且它才是那个
 `get_fattime()` 的提供者——本工程在 `fs_diskio.c` 里自带一份固定时间戳实现）。
 
@@ -227,22 +227,23 @@ cmake --build build_rel
 当前占用（全量重编，双构零警告）：
 
 ```
-Debug    FLASH: 85440 B / 1 MB (8.15%)    RAM: 69512 B / 192 KB (35.36%)
-Release  FLASH: 95768 B / 1 MB (9.13%)    RAM: 69528 B / 192 KB (35.36%)
+Debug    FLASH: 82304 B / 1 MB (7.85%)    RAM: 69256 B / 192 KB (35.23%)
+Release  FLASH: 91228 B / 1 MB (8.70%)    RAM: 69264 B / 192 KB (35.23%)
 ```
 
 RAM 里 ~26 KB 是 MP3 解码器的静态状态（`s_mp3`：16 KB minimp3 scratch + 5 KB 输入窗 +
 4.5 KB PCM 暂存），其余是音频任务栈（6 KB）、UI 任务栈（2 KB）与各驱动缓冲。
 Flash 只用了 8% 左右：LVGL 与 TinyUSB 移除后不需要图形库与 USB 协议栈，字库只保留
-编译期 ASCII 表。Release 反而比 Debug 大，是 `-Os` 把 `lcd_driver_init` 的寄存器表
-内联所致，不是配置错。
+编译期 ASCII 表；FatFs 改用共享 `ffconf.h`（LFN 关）后 `ffunicode.c` 的转换表被
+`--gc-sections` 裁掉，又省了约 3 KB。Release 反而比 Debug 大，是 `-Os` 把
+`lcd_driver_init` 的寄存器表内联所致，不是配置错。
 
 ### 7.1 MDK-ARM（Keil）
 
 工程文件不手工维护，单一真值仍是 `CMakeLists.txt`：
 
 ```bash
-python MDK-ARM/gen_uvision.py    # 重写 .uvprojx / .uvoptx / .sct / startup
+python project/gen_uvision.py    # 重写 MDK-ARM/ 下的 .uvprojx / .uvoptx / .sct / startup
 ```
 
 脚本先做一致性校验：`GROUPS` 里列的文件必须存在，`app/`（含 `app/ui/`，若存在）与
@@ -258,11 +259,14 @@ python MDK-ARM/gen_uvision.py    # 重写 .uvprojx / .uvoptx / .sct / startup
 当前占用（AC6 6.14、全量重编、零错误零警告，60 个文件 / 8 个分组）：
 
 ```
-Code=62124  RO-data=22076  RW-data=184  ZI-data=592128
-FLASH 84384 B / 1 MB (8.0%)   RAM 68024 B / 192 KB (34.6%)   堆 512 KB 在 SDRAM
+Code=60072  RO-data=20992  RW-data=184  ZI-data=591864
+FLASH 81280 B / 1 MB (7.8%)   RAM 67760 B / 192 KB (34.5%)   堆 512 KB 在 SDRAM
 ```
 
 （ZI-data 含 SDRAM 里 512 KB 的 FreeRTOS 堆，不计入片内 RAM。）
+
+工程里写死的 `PackID` 必须与本机安装的 DFP 一致（当前 2.14.0），否则 uVision 打开
+target 就报缺失器件、`UV4 -b` 直接失败；SVD 名也随之是 `STM32F429x.svd`。
 
 与 GCC 构建的差异（每条在脚本里都有注释）：
 
@@ -270,7 +274,7 @@ FLASH 84384 B / 1 MB (8.0%)   RAM 68024 B / 192 KB (34.6%)   堆 512 KB 在 SDRA
 |---|---|---|
 | 启动文件 | `sys_startup/gcc/startup_stm32f429xx.s` | 脚本复制 `sys_startup/arm/…`，**不改向量表** |
 | 向量表指向 | `SVC_Handler` / `PendSV_Handler` / `SysTick_Handler` | 同左：`FreeRTOSConfig.h` 把 `vPortSVCHandler` 宏映射成 `SVC_Handler`，`port.o` 的强定义覆盖启动文件的 `[WEAK]` 桩 |
-| 标准库 | newlib-nano + `app/syscalls.c` | MicroLIB + `MDK-ARM/mdk_target.c`（禁 semihosting、`fputc`→`uart_write`），`syscalls.c` 不入工程 |
+| 标准库 | newlib-nano + `app/syscalls.c` | MicroLIB + `project/mdk_target.c`（禁 semihosting、`fputc`→`uart_write`），`syscalls.c` 不入工程 |
 | FLASH 驱动 | 只需 `hal_flash.c`（`-ffunction-sections --gc-sections` 丢掉未用函数） | 必须补 `hal_flash_ex.c`，否则 `FLASH_Erase_Sector` / `FLASH_FlushCaches` 未定义 |
 | 分散加载 | `sys_startup/STM32F429IGTx_FLASH.ld` | `MDK-ARM/stm32f429_music.sct`（脚本生成，`umfTarg=0` 才不会被 uVision 自动生成的覆盖） |
 
@@ -328,8 +332,9 @@ openocd -f openocd.cfg -c "program build/stm32f429_music.elf verify" -c "reset h
 ```
 
 扩展名大小写不敏感。播放列表在启动时扫描一次（最多 64 首，按名字排序）；换卡后需复位。
-`FILES / TRACK` 就是「扫描到的文件数 / 其中可播数」。长文件名可用（LFN 已开），但
-`FF_CODE_PAGE = 437` 只覆盖西欧字符，中文名仍会变成 `?`（见第 6 节）。
+`FILES / TRACK` 就是「扫描到的文件数 / 其中可播数」。共享 `ffconf.h` 里 `FF_USE_LFN = 0`，
+所以 `f_readdir()` 只能给出 8.3 短名（`A New Hobby.wav` 显示成 `ANEWHO~1.WAV`），
+`FF_CODE_PAGE = 932` 也只在 OEM 转换时用到，中文名一律变 `?`（见第 6 节）。
 
 ## 10. 目录结构
 
@@ -337,15 +342,16 @@ openocd -f openocd.cfg -c "program build/stm32f429_music.elf verify" -c "reset h
 app/     main.c  system clock  FreeRTOSConfig.h  UI(文字)  播放引擎  track_decoder
          WAV/MP3 解析  播放列表  FatFs 胶水  SD 挂载  日志
 bsp/     SDRAM  SDIO  LCD(FMC + 文字点阵)  SAI  WM8978  IIC  KEY  LED  UART
-third_party/ff15   FatFs R0.15 局部副本（ffconf.h: LFN=2 / CP437 / 无 f_mkfs）
 cmake/   arm-none-eabi-gcc.cmake（工具链文件）
 sys_startup/  GCC / ARM(Keil) / IAR 三套启动文件 + 链接脚本
-MDK-ARM/ gen_uvision.py（生成 Keil 工程） mdk_target.c（MicroLIB 胶水） .uvprojx/.sct
+project/  gen_uvision.py（生成 Keil 工程） mdk_target.c（MicroLIB 胶水）
+MDK-ARM/  生成物：.uvprojx / .uvoptx / .sct / startup + Objects/（构建输出）
 # 本目录之外（共享副本，相对路径引用）：
 ../00-STM32F4xx_HAL_Driver       HAL 驱动
 ../00-Extend_Library/dsp_lib     CMSIS core 头文件
 ../00-Extend_Library/FreeRTOS    FreeRTOS 内核 + 端口
 ../00-Extend_Library/minimp3     MP3 解码器
+../00-Extend_Library/ff15        FatFs R0.15（含 ffconf.h）
 ```
 
 ## 11. 踩过的坑（值得记住）
@@ -357,6 +363,9 @@ MDK-ARM/ gen_uvision.py（生成 Keil 工程） mdk_target.c（MicroLIB 胶水�
 2. **单声道 WAV × stereo SAI = 2 倍速**。采样率对不代表速度对，帧率才是推流速率。
 3. **FreeRTOS heap_5 + 外部 SDRAM** 的顺序是硬约束（见第 3 节）。
 4. **`file(GLOB)` 收源文件时新增 `.c` 必须重新 `cmake -S -B` 配置**，否则链接报未定义。
+5. **`MDK-ARM/` 是纯生成目录，别手工编辑**。这里曾被塞进另一套工程的 `.uvprojx`
+   （含 LVGL / TinyUSB / USB MSC、`third_party/FatFs`、`heap_4.c`），文件列表指向本工程
+   根本不存在的源，Keil 打开后满屏红叉。真值只有 `CMakeLists.txt` + `project/gen_uvision.py`。
 5. **minimp3 的 16 KB scratch 在栈上**（上游实现），3 KB 播放栈一点 MP3 就栈溢出 HardFault；
    本工程改成 `static` 并把播放任务栈提到 6 KB。
 6. **MP3 必须自己分帧**：整窗喂进 `mp3dec_decode_frame()` 时尾部截断会让它清空
@@ -379,8 +388,10 @@ MDK-ARM/ gen_uvision.py（生成 Keil 工程） mdk_target.c（MicroLIB 胶水�
 11. **换 FatFs 版本后必须补 `get_fattime()`**：`ffconf.h` 是 `FF_FS_NORTC = 0`，
    `ff.c` 无条件引用 `GET_FATTIME()`，即便只读也会在链接期报未定义（`disk_interface.c`
    里那份没被编译）。`app/fs_diskio.c` 里自带固定时间戳实现。
-12. **工程想改 FatFs 配置就必须自带源码树**：`ff.c` 用 `#include "ffconf.h"`，GCC/ARMCLANG
-   都先搜**被包含文件所在目录**，`-I` 顺序再靠前也抢不过。所以 `third_party/ff15` 是
-   共享 `ff15` 的逐字副本，只改了 3 行；升级时重新拷贝再改这 3 行（文件头有清单）。
-   LFN 打开后 `FILINFO` 从 ~20 B 涨到 ~300 B，`f_open()/f_readdir()` 每次还要 512 B
-   栈上工作缓冲（`FF_USE_LFN 2`）——6 KB 的音频任务栈仍够，但别把任务栈再压小。
+12. **FatFs 配置改不动，除非动共享库**：`ff.c` 用 `#include "ffconf.h"`，GCC/ARMCLANG
+   都先搜**被包含文件所在目录**，`-I` 顺序再靠前也抢不过；共享那份又没有 `#ifndef`
+   守卫，`-DFF_USE_LFN=2` 只会被后面的 `#define` 盖掉。所以本工程跟着共享配置走：
+   LFN 关（`FILINFO.fname` 只有 `char[13]`，`f_readdir()` 回 8.3 短名）、CP932、
+   `FF_FS_NORTC 0`（见第 11 条）。要长文件名只有两条路——改
+   `../00-Extend_Library/ff15/ffconf.h`（影响所有工程），或给那几个宏包上 `#ifndef`
+   让工程侧能 `-D` 覆盖。曾经用 `third_party/ff15` 自带副本绕开，现已统一走共享库。
