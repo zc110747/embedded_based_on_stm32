@@ -17,7 +17,7 @@
           <Device>STM32F429IGTx</Device>
           <Vendor>STMicroelectronics</Vendor>
           <PackID>Keil.STM32F4xx_DFP.2.14.0</PackID>
-          <PackURL>https://www.keil.com/pack/</PackURL>
+          <PackURL>http://www.keil.com/pack/</PackURL>
           <Cpu>IRAM(0x20000000,0x00030000) IRAM2(0x10000000,0x00010000) IROM(0x08000000,0x00100000) CLOCK(25000000) CPUTYPE("Cortex-M4") ELITTLE FPU2</Cpu>
           <FlashUtilSpec></FlashUtilSpec>
           <StartupFile></StartupFile>
@@ -55,7 +55,7 @@
           <CreateHexFile>1</CreateHexFile>
           <DebugInformation>1</DebugInformation>
           <BrowseInformation>1</BrowseInformation>
-          <ListingPath>.\Listings\</ListingPath>
+          <ListingPath></ListingPath>
           <HexFormatSelection>1</HexFormatSelection>
           <Merge32K>0</Merge32K>
           <CreateBatchFile>0</CreateBatchFile>
@@ -697,15 +697,6 @@
               <FileName>minimp3.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\00-Extend_Library\minimp3\minimp3.c</FilePath>
-              <Option>
-                <CommonProperty>
-                  <Cads>
-                    <VariousControls>
-                      <MiscControls>-O2 -w</MiscControls>
-                    </VariousControls>
-                  </Cads>
-                </CommonProperty>
-              </Option>
             </File>
           </Files>
         </Group>
