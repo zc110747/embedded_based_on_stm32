@@ -17,6 +17,7 @@
 *.bin
 *.elf
 *.hex
+.workbuddy
 
 **/gpio/target
 
